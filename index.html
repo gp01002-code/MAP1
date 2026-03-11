@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>寫生教學地圖 - 全 30 站</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; background-color: #f8fafc; }
+        #map { height: 450px; border-radius: 1.5rem; z-index: 1; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const MRT_COLORS = {
+            "紅線": "#e3002c", "綠線": "#008659", "藍線": "#0070bd", 
+            "橘線": "#f8b61c", "棕線": "#c48c31", "黃線": "#ffdb00", "其他": "#64748b"
+        };
+
+        // 30個地點的完整座標與資料
+        const places = [
+            { id: 1, name: "林安泰古厝", lat: 25.0725, lng: 121.5303, mrt: "圓山站", line: "紅線" },
+            { id: 2, name: "剝皮寮歷史街區", lat: 25.0366, lng: 121.5015, mrt: "龍山寺站", line: "藍線" },
+            { id: 3, name: "新文化運動紀念館", lat: 25.0593, lng: 121.5146, mrt: "雙連站", line: "紅線" },
+            { id: 4, name: "台大校園", lat: 25.0174, lng: 121.5405, mrt: "公館站", line: "綠線" },
+            { id: 5, name: "自來水博物館", lat: 25.0131, lng: 121.5312, mrt: "公館站", line: "綠線" },
+            { id: 6, name: "客家文化公園", lat: 25.0218, lng: 121.5283, mrt: "台電大樓站", line: "綠線" },
+            { id: 7, name: "雙溪公園", lat: 25.0970, lng: 121.5316, mrt: "士林站", line: "紅線" },
+            { id: 8, name: "光生 MITSUO", lat: 25.0505, lng: 121.5126, mrt: "北門站", line: "綠線" },
+            { id: 9, name: "ALCHEMIST Daan", lat: 25.0312, lng: 121.5330, mrt: "東門站", line: "橘線" },
+            { id: 10, name: "A Small Place", lat: 25.0250, lng: 121.5220, mrt: "古亭站", line: "橘線" },
+            { id: 11, name: "富陽自然生態公園", lat: 25.0163, lng: 121.5574, mrt: "麟光站", line: "棕線" },
+            { id: 12, name: "福州山公園", lat: 25.0185, lng: 121.5540, mrt: "麟光站", line: "棕線" },
+            { id: 13, name: "芝山文化綠園", lat: 25.1030, lng: 121.5310, mrt: "芝山站", line: "紅線" },
+            { id: 14, name: "古亭河濱公園", lat: 25.0200, lng: 121.5200, mrt: "公館站", line: "綠線" },
+            { id: 15, name: "松山文創園區", lat: 25.0438, lng: 121.5606, mrt: "國父紀念館站", line: "藍線" },
+            { id: 16, name: "圓山水神社", lat: 25.0844, lng: 121.5255, mrt: "劍潭站", line: "紅線" },
+            { id: 17, name: "板橋林家花園", lat: 25.0116, lng: 121.4547, mrt: "府中站", line: "藍線" },
+            { id: 18, name: "板橋 435 藝文特區", lat: 25.0235, lng: 121.4500, mrt: "板橋站", line: "藍線" },
+            { id: 19, name: "櫻珈琲", lat: 25.0060, lng: 121.5130, mrt: "永安市場站", line: "橘線" },
+            { id: 20, name: "肆拾肆號館", lat: 25.0130, lng: 121.5150, mrt: "頂溪站", line: "橘線" },
+            { id: 21, name: "碧潭風景區", lat: 24.9540, lng: 121.5370, mrt: "新店站", line: "綠線" },
+            { id: 22, name: "八二三紀念公園", lat: 25.0016, lng: 121.5113, mrt: "永安市場站", line: "橘線" },
+            { id: 23, name: "淡水金色水岸", lat: 25.1680, lng: 121.4450, mrt: "淡水站", line: "紅線" },
+            { id: 24, name: "淡水自行車道", lat: 25.1650, lng: 121.4480, mrt: "淡水站", line: "紅線" },
+            { id: 25, name: "新北大都會公園", lat: 25.0560, lng: 121.4810, mrt: "三重站", line: "橘線" },
+            { id: 26, name: "ALCHEMIST Dihua", lat: 25.0556, lng: 121.5098, mrt: "北門站", line: "綠線" },
+            { id: 27, name: "AUFGLET Taipei", lat: 25.0330, lng: 121.5520, mrt: "信義安和站", line: "紅線" },
+            { id: 28, name: "北門周邊", lat: 25.0478, lng: 121.5111, mrt: "北門站", line: "綠線" },
+            { id: 29, name: "二二八和平公園", lat: 25.0420, lng: 121.5150, mrt: "台大醫院站", line: "紅線" },
+            { id: 30, name: "逸仙公園", lat: 25.0470, lng: 121.5205, mrt: "台北車站", line: "其他" }
+        ];
+
+        function App() {
+            const [selectedId, setSelectedId] = useState(1);
+            const [records, setRecords] = useState(() => {
+                const saved = localStorage.getItem("sketch-map-30");
+                return saved ? JSON.parse(saved) : {};
+            });
+            const mapRef = useRef(null);
+            const markersRef = useRef({});
+
+            // 初始化地圖
+            useEffect(() => {
+                if (!mapRef.current) {
+                    mapRef.current = L.map('map').setView([25.04, 121.52], 12);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap'
+                    }).addTo(mapRef.current);
+                }
+
+                // 清除舊標記並重新繪製
+                Object.values(markersRef.current).forEach(m => m.remove());
+                
+                places.forEach(p => {
+                    const isDone = records[p.id]?.done;
+                    const markerColor = isDone ? "#ef4444" : "#10b981"; // 已完成紅色，未完成綠色
+                    
+                    const marker = L.circleMarker([p.lat, p.lng], {
+                        radius: 10,
+                        fillColor: markerColor,
+                        color: "#fff",
+                        weight: 2,
+                        fillOpacity: 0.9
+                    }).addTo(mapRef.current);
+
+                    marker.on('click', () => setSelectedId(p.id));
+                    marker.bindTooltip(p.name, { permanent: false, direction: 'top' });
+                    markersRef.current[p.id] = marker;
+                });
+            }, [records]);
+
+            // 當選取點改變時，移動地圖中心
+            useEffect(() => {
+                const p = places.find(x => x.id === selectedId);
+                if (p && mapRef.current) {
+                    mapRef.current.panTo([p.lat, p.lng]);
+                    markersRef.current[p.id]?.openTooltip();
+                }
+                if (window.lucide) window.lucide.createIcons();
+            }, [selectedId]);
+
+            const updateRecord = (id, data) => {
+                const newRecords = { ...records, [id]: { ...records[id], ...data } };
+                setRecords(newRecords);
+                localStorage.setItem("sketch-map-30", JSON.stringify(newRecords));
+            };
+
+            const selectedPlace = places.find(p => p.id === selectedId);
+
+            return (
+                <div className="max-w-6xl mx-auto p-4 md:p-8">
+                    <header className="mb-8 flex justify-between items-end">
+                        <div>
+                            <h1 className="text-3xl font-black text-slate-800">寫生教學課表：全台 30 站</h1>
+                            <p className="text-slate-500 font-bold">點擊地圖標記切換地點 | <span className="text-emerald-500">綠色: 未上</span> <span className="text-red-500">紅色: 已上</span></p>
+                        </div>
+                        <div className="text-right">
+                            <div className="text-[10px] font-black uppercase text-slate-400">總完成度</div>
+                            <div className="text-2xl font-black text-slate-800">{Object.values(records).filter(r=>r.done).length} / 30</div>
+                        </div>
+                    </header>
+
+                    <div id="map" className="shadow-2xl mb-8 border-4 border-white"></div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                        {/* 快速選單 */}
+                        <div className="bg-white rounded-3xl p-6 shadow-xl h-[500px] flex flex-col">
+                            <h2 className="font-black text-slate-800 mb-4 flex items-center"><i data-lucide="list" className="mr-2"></i> 地點清單</h2>
+                            <div className="overflow-y-auto custom-scrollbar flex-1 pr-2">
+                                {places.map(p => (
+                                    <div 
+                                        key={p.id}
+                                        onClick={() => setSelectedId(p.id)}
+                                        className={`p-3 mb-2 rounded-xl cursor-pointer transition-all flex items-center justify-between ${selectedId === p.id ? 'bg-slate-800 text-white' : 'hover:bg-slate-100'}`}
+                                    >
+                                        <div className="flex items-center">
+                                            <div className={`w-2 h-2 rounded-full mr-3 ${records[p.id]?.done ? 'bg-red-500' : 'bg-emerald-500'}`}></div>
+                                            <span className="text-sm font-bold">{p.name}</span>
+                                        </div>
+                                        <span className="text-[10px] opacity-60 font-black">{p.mrt}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* 編輯區域 */}
+                        <div className="lg:col-span-2 bg-white rounded-3xl p-8 shadow-xl border border-white">
+                            {selectedPlace && (
+                                <div className="space-y-6">
+                                    <div className="flex justify-between items-start">
+                                        <div>
+                                            <div className="flex gap-2 mb-2">
+                                                <span className="px-3 py-1 bg-slate-100 text-slate-500 rounded-full text-[10px] font-black uppercase">{selectedPlace.line}</span>
+                                                <span className="px-3 py-1 bg-slate-800 text-white rounded-full text-[10px] font-black">第 {selectedPlace.id} 站</span>
+                                            </div>
+                                            <h2 className="text-4xl font-black text-slate-800">{selectedPlace.name}</h2>
+                                        </div>
+                                        <button 
+                                            onClick={() => updateRecord(selectedPlace.id, { done: !records[selectedPlace.id]?.done })}
+                                            className={`px-6 py-3 rounded-2xl font-black text-sm transition-all shadow-lg ${records[selectedPlace.id]?.done ? 'bg-red-500 text-white shadow-red-200' : 'bg-emerald-500 text-white shadow-emerald-200'}`}
+                                        >
+                                            {records[selectedPlace.id]?.done ? '標記為未上課' : '標記為已上課'}
+                                        </button>
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-4 py-6 border-y border-slate-50">
+                                        <div className="flex items-center gap-3">
+                                            <i data-lucide="train" className="text-slate-400"></i>
+                                            <div>
+                                                <p className="text-[10px] font-black text-slate-400">鄰近捷運站</p>
+                                                <p className="font-bold">{selectedPlace.mrt}</p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-3">
+                                            <i data-lucide="map" className="text-slate-400"></i>
+                                            <div>
+                                                <p className="text-[10px] font-black text-slate-400">經緯度座標</p>
+                                                <p className="font-bold text-xs">{selectedPlace.lat}, {selectedPlace.lng}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="space-y-2">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase ml-1">寫生筆記 / 教學紀錄</label>
+                                        <textarea 
+                                            className="w-full rounded-2xl bg-slate-50 border-2 border-transparent focus:border-slate-800 focus:bg-white p-6 outline-none transition min-h-[180px] font-medium"
+                                            placeholder="在此輸入當天的集合情況、適合繪製的角度或學生反饋..."
+                                            value={records[selectedPlace.id]?.memo || ""}
+                                            onChange={(e) => updateRecord(selectedPlace.id, { memo: e.target.value })}
+                                        ></textarea>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
